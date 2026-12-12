@@ -484,11 +484,60 @@ let toastTimer = null;
 function toast(msg, warn) {
   const t = $('toast');
   t.textContent = msg;
-  t.classList.toggle('warn', !!warn);
+  t.classList.toggle('warn', warn === true || warn === 'warn');
+  t.classList.toggle('ok', warn === 'ok');
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), warn ? 5000 : 2200);
+  toastTimer = setTimeout(() => (t.hidden = true), warn ? 6000 : 2500);
 }
+
+// [1.2.1] thông báo từ app (hết giờ nghỉ…)
+window.gcr.onToast((t) => {
+  if (t.msg) toast(String(t.msg), t.kind === 'ok' ? 'ok' : t.kind === 'warn' ? 'warn' : false);
+});
+
+// ---------------- [1.2.1] Cài đặt an toàn ----------------
+const SAFETY_NUM = { sFastCount: 'fastCount', sFastMinutes: 'fastMinutes', sFastRest: 'fastRest', sDayCount: 'dayCount', sDayRest: 'dayRest' };
+const SAFETY_ON = { sFastOn: 'fastOn', sDayOn: 'dayOn', sVaryOn: 'varyOn', sExtractOn: 'extractOn' };
+
+function syncSafetyInputs() {
+  $('sFastCount').disabled = $('sFastMinutes').disabled = $('sFastRest').disabled = !$('sFastOn').checked;
+  $('sDayCount').disabled = $('sDayRest').disabled = !$('sDayOn').checked;
+}
+
+$('btnSafety').addEventListener('click', async () => {
+  const s = await window.gcr.getSafety();
+  if (!s) return;
+  for (const [el, k] of Object.entries(SAFETY_NUM)) $(el).value = s[k];
+  for (const [el, k] of Object.entries(SAFETY_ON)) $(el).checked = !!s[k];
+  syncSafetyInputs();
+  $('safetyError').textContent = '';
+  openDialog($('safetyForm'));
+});
+for (const id of ['sFastOn', 'sDayOn']) $(id).addEventListener('change', syncSafetyInputs);
+
+$('safetyForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const v = {};
+  for (const [el, k] of Object.entries(SAFETY_ON)) v[k] = $(el).checked;
+  for (const [el, k] of Object.entries(SAFETY_NUM)) {
+    const raw = $(el).value.trim();
+    const n = Number(raw);
+    if (!raw || !Number.isInteger(n) || n < Number($(el).min) || n > Number($(el).max)) {
+      $('safetyError').textContent = `Ô số phải là số nguyên từ ${$(el).min} đến ${$(el).max}.`;
+      $(el).focus();
+      return;
+    }
+    v[k] = n;
+  }
+  const r = await window.gcr.setSafety(v);
+  if (!r || !r.ok) {
+    $('safetyError').textContent = (r && r.error) || 'Không lưu được.';
+    return;
+  }
+  closeDialog();
+  toast('Đã lưu cài đặt an toàn');
+});
 
 function showResult(r, okMsg) {
   if (!r) return;

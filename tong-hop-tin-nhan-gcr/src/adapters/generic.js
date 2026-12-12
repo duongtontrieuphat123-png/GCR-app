@@ -412,6 +412,32 @@ function cleanupMain(CFG) {
       );
       a.insertAdjacentElement('afterend', b);
     }
+    restLabels();
+  }
+
+  // [1.2.1] Đang nghỉ → nút hiện "Nghỉ còn m:ss" (bấm vẫn được, app sẽ hỏi lại)
+  let restTicker = null;
+  function restLabels() {
+    const d = CFG.dmButtons;
+    if (!d) return;
+    const left = (CFG.restUntil || 0) - Date.now();
+    for (const b of document.querySelectorAll('.gcr-dm')) {
+      if (left > 0) {
+        const s = Math.ceil(left / 1000);
+        const t = 'Nghỉ còn ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+        if (b.textContent !== t) b.textContent = t;
+        b.classList.add('gcr-rest');
+      } else if (b.classList.contains('gcr-rest')) {
+        b.textContent = d.label || 'Nhắn tin';
+        b.classList.remove('gcr-rest');
+      }
+    }
+    if (left > 0 && !restTicker) {
+      restTicker = setInterval(restLabels, 1000);
+    } else if (left <= 0 && restTicker) {
+      clearInterval(restTicker);
+      restTicker = null;
+    }
   }
 
   // Đang mở trang cá nhân để nhắn tin → tự bấm nút "Message"/"Nhắn tin".

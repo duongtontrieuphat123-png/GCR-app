@@ -1,7 +1,7 @@
 # SPEC – Tổng hợp tin nhắn GCR (Electron, Windows)
 
 > Đây là nguồn chính của yêu cầu (mục 16.1). Mọi thay đổi yêu cầu đều sửa ở file này.
-> Cập nhật lần cuối: 12/12/2026 – phiên bản app **1.2.0** (xong 1A, 1B, phần lớn Bản 2).
+> Cập nhật lần cuối: 12/12/2026 – phiên bản app **1.2.1** (xong 1A, 1B, phần lớn Bản 2, An toàn tài khoản).
 
 ## 0. Trạng thái hiện tại
 
@@ -10,6 +10,7 @@
 | 1A | Khung app, tài khoản, Tin nhắn \| Bình luận, chỉ hiện phần tin nhắn/bình luận | ✅ Xong | 1.0.0 → 1.0.4 |
 | 1B | Nhãn khách hàng, khung Khách hàng, Danh sách khách, tự điền Tên/SĐT/Địa chỉ | ✅ Xong | 1.1.0 → 1.1.2 |
 | 2 | Tin nhắn mẫu, ảnh mẫu, gửi ảnh từ máy, chế độ chỉnh sửa | ✅ Xong | 1.2.0 |
+| – | An toàn tài khoản: nhắc nghỉ khi mở chat từ bình luận, tự đổi câu chữ tin mẫu, công tắc tự điền | ✅ Xong | 1.2.1 |
 | 2 | Màn hình tổng quan chưa đọc | ⏳ Chưa làm | (1.3.0) |
 | 3 | Lưu hội thoại, nhãn cho người bình luận | ⏳ Chưa làm | (1.4.0) |
 | 4 | AI trên máy → đơn nháp KiotViet | ⏳ Chưa làm | – |
@@ -146,7 +147,7 @@ ui/customers.html, ui/customers.js // cửa sổ Danh sách khách + Quản lý 
 ## 8. Dữ liệu và chỗ chừa cho AI
 - Mọi dữ liệu nằm trong `userData/data/` (`%APPDATA%\TongHopTinNhanGCR\data`) và chỉ được đọc/ghi qua `src/store.js`. Ghi file: ghi tạm → đổi tên → chép bản dự phòng `.bak`; file hỏng thì đọc `.bak`.
   - `accounts.json`: như mục 5.2.
-  - `settings.json`: `autoStartInitialized, trayHintShown, customerPanelCollapsed, toolbarCollapsed, pendingPartitionDeletes, localApi { enabled:false, port, token }`.
+  - `settings.json`: `autoStartInitialized, trayHintShown, customerPanelCollapsed, toolbarCollapsed, pendingPartitionDeletes, localApi { enabled:false, port, token }`, `safety { fastOn, fastCount, fastMinutes, fastRest, dayOn, dayCount, dayRest, varyOn, extractOn }` và `safetyDay { date, counts { accountId: số lần mở chat hôm nay } }` (1.2.1).
   - `customers.json`: `id, accountId, key, name, phone, address, nameEditedByUser, nameSource ('header'|'message'|'user'), label (id nhãn), labelSetAt, auto { name, phone, address }, suggest { … }, promptLabel, seenPhone, createdAt, updatedAt`.
   - `labels.json`: mục 7.4.
   - `events.jsonl`: nhật ký chỉ ghi thêm, mỗi dòng một sự kiện: `{ ts, type: "label_changed", customerId, accountId, from, to, fromId, toId, by: "user"|"auto" }`.
@@ -202,6 +203,17 @@ ui/customers.html, ui/customers.js // cửa sổ Danh sách khách + Quản lý 
 - Cách dán: đặt con trỏ vào ô nhập (ô đang chọn, không có thì ô nhập thấp nhất màn hình) → `webContents.paste()` → kiểm tra ô nhập có đổi không. Không chắc → "Đã chép, hãy bấm Ctrl+V". **Không bao giờ bấm Enter / Gửi.**
 - **Chế độ chỉnh sửa** (mỗi nhóm một nút): tin nhắn mẫu có ✎ sửa, ✕ xoá, "+ Thêm mẫu"; ảnh mẫu có ✎ đổi tên, ✕ xoá; kéo để đổi thứ tự; "✓ Xong" để thoát. Hộp thoại sửa: Tên nút, Nội dung, Lưu, Huỷ, Xoá mẫu này. Xoá luôn hỏi xác nhận.
 
+### 13.2 An toàn tài khoản (1.2.1, người dùng đã chốt) – `src/safety.js`, nút "🛡 An toàn" ở cuối cột trái
+- Lý do: điều khoản Instagram/TikTok cấm tự động hoá; nền tảng chặn nhắn tin khi thấy nhắn dồn dập, nhắn người không theo dõi, nội dung lặp lại. Meta/TikTok **không công bố giới hạn**, các số dưới đây là mức tự chọn, sửa được.
+- **Chỉ đếm** lần bấm nút 💬 Nhắn tin ở tab Bình luận (shop chủ động nhắn). Trả lời khách tự nhắn vào **không** đếm.
+- **Mở nhanh:** ≥ 8 lần / 10 phút (mỗi tài khoản) → hộp thoại "Đang nhắn hơi nhanh": **Vẫn mở** / **Nghỉ 1 xíu (5 phút)**.
+- **Trong ngày:** ≥ 50 lần / ngày / tài khoản (đếm theo ngày trên máy, lưu `settings.safetyDay`) → "Hôm nay nhắn nhiều rồi": **Vẫn mở** / **Nghỉ 1 xíu (1 tiếng)**.
+- Bấm "Vẫn mở" thì không hỏi lại ngay: nhắc lại sau 3 lần mở (nhanh) / 10 lần mở (trong ngày).
+- **Giờ nghỉ:** nút 💬 thành "Nghỉ còn m:ss" màu xám; bấm vẫn hỏi **Vẫn mở** / **Tiếp tục nghỉ**. Hết giờ: thông báo nhỏ ở cột trái (và thông báo Windows nếu app không ở trước). Giờ nghỉ chỉ nhớ trong lúc app chạy. Không bao giờ chặn cứng.
+- **Tự đổi câu chữ tin mẫu** (không hiện thông báo): cùng 1 mẫu dán > 4 lần trong 30 phút → từ lần 5 đổi phần chào đầu tin (Dạ / Dạ vâng, / Dạ anh/chị ơi, / Vâng ạ,) và phần kết cuối tin (ạ / nhé / nha / nhé anh/chị / nha anh/chị / nhé ạ, kèm "", 😊, ❤️). Không đụng giá, size, `[..]`. Xưng hô lấy theo mẫu (anh/chị hoặc bạn). Mẫu có nhiều cách viết ngăn bằng dòng `---` → dùng lần lượt.
+- **Công tắc "Tự điền SĐT, địa chỉ từ tin nhắn"** (mặc định bật): tắt → không chạy script đọc tin nhắn (mục 7.5), vẫn nhận ra khách đang chat theo tên/URL.
+- Thông báo nhỏ (toast) chuyển lên cột trái vì ở dưới bị trang web che.
+
 ## 14. Cách làm việc với Claude
 - Mỗi giai đoạn làm trong **một cuộc trò chuyện mới**. Claude gắn repo (mục 16), đọc `docs/SPEC.md` và chỉ làm đúng giai đoạn được yêu cầu. Gì chưa rõ thì hỏi trước.
 - Claude viết code, chạy thử trên Linux bằng trang **giả lập** (không đăng nhập được tài khoản thật), commit và push thẳng lên `main`. Giải thích ngắn, chỉ nói người dùng cần bấm gì.
@@ -235,7 +247,7 @@ ui/customers.html, ui/customers.js // cửa sổ Danh sách khách + Quản lý 
 
 ### 16.5 Đặt số phiên bản
 - Sửa lỗi: tăng số cuối (`1.2.0` → `1.2.1`). Thêm tính năng: tăng số giữa (`1.2.1` → `1.3.0`).
-- Đã dùng: 1A = 1.0.0–1.0.4, 1B = 1.1.0–1.1.2, Bản 2 = 1.2.0. Dự kiến: tổng quan chưa đọc = 1.3.0, Bản 3 = 1.4.0.
+- Đã dùng: 1A = 1.0.0–1.0.4, 1B = 1.1.0–1.1.2, Bản 2 = 1.2.0, An toàn = 1.2.1. Dự kiến: tổng quan chưa đọc = 1.3.0, Bản 3 = 1.4.0.
 
 ### 16.6 Hướng dẫn cho người dùng (có trong `HUONG-DAN.md`)
 - Lấy code mới: GitHub Desktop → Fetch origin → Pull.

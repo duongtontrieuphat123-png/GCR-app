@@ -27,6 +27,7 @@ const customers = require('./src/customers');
 const { extractInfo } = require('./src/extract');
 const templates = require('./src/templates');
 const { pasteItems } = require('./src/paste');
+const safety = require('./src/safety');
 const fs = require('fs');
 
 // [Bản 2] chiều cao thanh tin nhắn mẫu / ảnh mẫu (chế độ Bình luận không có hàng ảnh)
@@ -78,6 +79,7 @@ function start() {
 
   store.init(app.getPath('userData'));
   settings = store.getSettings();
+  safety.init(settings);
   initAutoStart();
   labels.load();
   customers.load();
@@ -94,6 +96,10 @@ function start() {
       updateTrayTooltip(state.totals.messages + state.totals.comments);
     },
     onConversation: () => pushCustomer(),
+    // [1.2.1] bấm 💬 ở tab Bình luận → đếm, nhắc nghỉ nếu cần, rồi mới mở chat
+    onDmRequest: (accountId, user, proceed) => handleDmRequest(accountId, proceed),
+    // [1.2.1] công tắc "Tự điền SĐT, địa chỉ từ tin nhắn"
+    readMessages: () => safety.get().extractOn,
     // [1B+] tự thu thập Tên/SĐT/Địa chỉ từ tin nhắn của khách
     onMessages: (accountId, conv, msgs) => {
       const info = extractInfo(msgs);
@@ -586,7 +592,8 @@ function registerIpc() {
     if (!fromUi(e)) return { ok: false };
     const t = templates.getText(String(id));
     if (!t) return { ok: false, error: 'Không tìm thấy mẫu.' };
-    return pasteToActive([{ type: 'text', text: t.content }], false);
+    // [1.2.1] nhiều cách viết (---) + tự đổi câu chữ khi dán 1 mẫu nhiều lần
+    return pasteToActive([{ type: 'text', text: safety.textForPaste(t.id, t.content) }], false);
   });
   ipcMain.handle('tpl:paste-image', async (e, id) => {
     if (!fromUi(e)) return { ok: false };
@@ -631,11 +638,130 @@ function registerIpc() {
     fromUi(e) && Array.isArray(ids) ? tplOk(() => templates.reorderImages(ids.map(String))) : { ok: false }
   );
 
+  // ---- [1.2.1] An toàn ----
+  ipcMain.handle('safety:get', (e) => (fromUi(e) ? safety.get() : null));
+  ipcMain.handle('safety:set', (e, input) => {
+    if (!fromUi(e)) return { ok: false };
+    try {
+      return { ok: true, safety: safety.set(input && typeof input === 'object' ? input : {}) };
+    } catch (err) {
+      return { ok: false, error: String((err && err.message) || err) };
+    }
+  });
+
   // Thông báo từ trang nền tảng
   ipcMain.on('ch:notify', (e, data) => {
     if (!data || typeof data !== 'object') return;
     showNotification(e.sender, data);
   });
+}
+
+// ---------------- [1.2.1] nhắc nghỉ khi mở chat từ bình luận ----------------
+let dmDialogOpen = false;
+const restTimers = new Map();
+
+function fmtMinutes(n) {
+  n = Math.round(Number(n) || 0);
+  if (n < 60) return `${n} phút`;
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  return m ? `${h} tiếng ${m} phút` : `${h} tiếng`;
+}
+
+function fmtRemain(ms) {
+  const s = Math.max(1, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function sendToast(msg, kind) {
+  if (win && !win.isDestroyed()) win.webContents.send('ui:toast', { msg: String(msg), kind: kind || '' });
+}
+
+function startRest(acc, minutes, kind) {
+  const until = safety.startRest(acc.id, minutes, kind);
+  accounts.setRestUntil(acc.id, until);
+  clearTimeout(restTimers.get(acc.id));
+  restTimers.set(
+    acc.id,
+    setTimeout(() => {
+      restTimers.delete(acc.id);
+      if (safety.restUntil(acc.id)) return;
+      accounts.setRestUntil(acc.id, 0);
+      const msg = `Hết giờ nghỉ ở "${acc.name}", nhắn tiếp được rồi.`;
+      sendToast(msg, 'ok');
+      if (win && !win.isFocused() && Notification.isSupported()) {
+        new Notification({ title: PRODUCT_NAME, body: msg, silent: true, icon: ICON_PNG }).show();
+      }
+    }, until - Date.now() + 200)
+  );
+}
+
+function endRest(acc) {
+  safety.endRest(acc.id);
+  accounts.setRestUntil(acc.id, 0);
+  clearTimeout(restTimers.get(acc.id));
+  restTimers.delete(acc.id);
+}
+
+async function handleDmRequest(accountId, proceed) {
+  const acc = accounts.findAccount(accountId);
+  if (!acc || dmDialogOpen) return;
+  const open = () => {
+    safety.recordOpen(acc.id);
+    proceed();
+  };
+  const c = safety.check(acc.id);
+  if (!c) return open();
+
+  let title;
+  let detail;
+  let restLabel;
+  let restMin = 0;
+  if (c.kind === 'rest') {
+    title = 'Đang nghỉ 1 xíu';
+    detail = `Còn ${fmtRemain(c.remainMs)} nữa là hết giờ nghỉ ở "${acc.name}".`;
+    restLabel = 'Tiếp tục nghỉ';
+  } else if (c.kind === 'day') {
+    restMin = c.rest;
+    title = 'Hôm nay nhắn nhiều rồi';
+    detail =
+      `Đã mở ${c.count} cuộc nhắn mới hôm nay trên "${acc.name}". ` +
+      `Nhắn quá nhiều trong ngày dễ bị Instagram/TikTok tạm chặn. Nghỉ ${fmtMinutes(restMin)} rồi nhắn tiếp nhé.`;
+    restLabel = `Nghỉ 1 xíu (${fmtMinutes(restMin)})`;
+  } else {
+    restMin = c.rest;
+    title = 'Đang nhắn hơi nhanh';
+    detail =
+      `Đã mở ${c.count} cuộc nhắn mới trong ${c.minutes} phút trên "${acc.name}". ` +
+      `Nhắn dồn dập dễ bị Instagram/TikTok tạm chặn. Nghỉ ${fmtMinutes(restMin)} cho an toàn nhé.`;
+    restLabel = `Nghỉ 1 xíu (${fmtMinutes(restMin)})`;
+  }
+
+  dmDialogOpen = true;
+  let r;
+  try {
+    showWindow();
+    r = await dialog.showMessageBox(win, {
+      type: 'warning',
+      title,
+      message: title,
+      detail,
+      buttons: ['Vẫn mở', restLabel],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+  } finally {
+    dmDialogOpen = false;
+  }
+  if (r.response === 0) {
+    if (c.kind === 'rest') endRest(acc);
+    else safety.acknowledge(acc.id, c.kind);
+    open();
+  } else if (c.kind !== 'rest') {
+    startRest(acc, restMin, c.kind);
+    sendToast(`Đang nghỉ ${fmtMinutes(restMin)} ở "${acc.name}".`);
+  }
 }
 
 // ---------------- menu chuột phải trên tài khoản ----------------

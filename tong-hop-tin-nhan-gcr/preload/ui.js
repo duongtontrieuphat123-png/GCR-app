@@ -68,4 +68,14 @@ contextBridge.exposeInMainWorld('gcr', {
   renameLabel: (id, name) => ipcRenderer.invoke('labels:rename', String(id), String(name)),
   setLabelColor: (id, color) => ipcRenderer.invoke('labels:color', String(id), String(color)),
   removeLabel: (id) => ipcRenderer.invoke('labels:remove', String(id)),
+
+  // [1.2.1] An toàn
+  getSafety: () => ipcRenderer.invoke('safety:get'),
+  setSafety: (v) => {
+    const out = {};
+    for (const k of ['fastOn', 'dayOn', 'varyOn', 'extractOn']) if (v && k in v) out[k] = !!v[k];
+    for (const k of ['fastCount', 'fastMinutes', 'fastRest', 'dayCount', 'dayRest']) if (v && k in v) out[k] = Number(v[k]);
+    return ipcRenderer.invoke('safety:set', out);
+  },
+  onToast: (cb) => ipcRenderer.on('ui:toast', (_e, t) => cb(t && typeof t === 'object' ? t : {})),
 });

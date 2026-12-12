@@ -1,4 +1,4 @@
-# Hướng dẫn – Tổng hợp tin nhắn GCR (Bản 1A + 1B + 2, 1.2.0)
+# Hướng dẫn – Tổng hợp tin nhắn GCR (Bản 1A + 1B + 2, 1.2.1)
 
 ## 0. Lấy code mới từ GitHub (GitHub Desktop)
 - Mở **GitHub Desktop** → chọn repo **GCR-app** (thư mục `C:\GCR-app\GCR-app`) → bấm **Fetch origin** → **Pull origin**.
@@ -76,7 +76,19 @@ Thanh dưới trang web. App chỉ **dán vào ô chat**, KHÔNG BAO GIỜ tự 
 - 5 mẫu có sẵn chỗ **[..]** (STK, phí ship, bảng size…) – nhớ vào ✎ Chỉnh sửa để điền thông tin thật của tiệm.
 - Nút **▾** thu gọn thanh cho chat rộng hơn, **▴** để mở lại.
 - Mẫu dùng chung cho mọi tài khoản. Lưu trong `data\templates.json` và `data\images.json`.
+- Muốn 1 mẫu có **nhiều cách viết**: trong ✎ Chỉnh sửa, viết các cách, ngăn nhau bằng một dòng chỉ có `---`. App dùng lần lượt từng cách.
 
-## 9. Lưu ý
+## 9. An toàn tài khoản (1.2.1) – nút **🛡 An toàn** ở cuối cột trái
+Giúp giảm nguy cơ Instagram/TikTok tạm chặn nhắn tin. App **không chặn cứng**, chỉ nhắc.
+- **Nhắc khi mở chat quá nhanh:** bấm 💬 Nhắn tin ở tab Bình luận quá **8 lần / 10 phút** → hộp nhắc **Vẫn mở** / **Nghỉ 1 xíu (5 phút)**.
+- **Nhắc khi mở nhiều trong ngày:** quá **50 lần / ngày / tài khoản** → **Vẫn mở** / **Nghỉ 1 xíu (1 tiếng)**.
+- Trong giờ nghỉ, nút 💬 hiện **"Nghỉ còn m:ss"** (màu xám). Bấm vào vẫn hỏi **Vẫn mở** / **Tiếp tục nghỉ**. Hết giờ, cột trái báo **"Hết giờ nghỉ…"**.
+- Chỉ đếm lần bấm 💬 ở tab Bình luận. **Trả lời khách tự nhắn vào không bị đếm.**
+- **Tự đổi câu chữ:** dán cùng 1 tin mẫu quá 4 lần trong 30 phút → từ lần 5 app tự đổi phần chào (Dạ / Dạ vâng / Dạ anh/chị ơi / Vâng ạ) và phần kết (ạ / nhé / nha…). Giá, size, [..] giữ nguyên. Vẫn nên đọc lại trước khi bấm Gửi.
+- **Tự điền SĐT, địa chỉ từ tin nhắn:** tắt thì app không đọc nội dung tin nhắn nữa – phải tự nhập thông tin khách, và không còn lời nhắc chọn nhãn.
+- Các con số sửa được trong ô 🛡 An toàn. Nền tảng không công bố giới hạn chính thức, đây là mức tự chọn cho an toàn.
+- Nên làm thêm: thêm tên khách / tên mẫu giày vào tin nhắn, ưu tiên trả lời bình luận "shop ib bạn rồi nha" để khách tự nhắn vào, gặp "Action blocked" thì dừng thao tác đó.
+
+## 10. Lưu ý
 - Zalo chỉ cho 1 phiên trên máy tính: mở nick nào trong app thì Zalo PC của nick đó có thể bị đăng xuất.
 - Nếu nền tảng đổi giao diện làm số chưa đọc sai, chỉ cần sửa file trong `src/adapters/`.

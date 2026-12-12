@@ -70,6 +70,19 @@
   .error { color: #b91c1c; min-height: 18px; margin-bottom: 8px; font-size: 13px; }
   .actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+  /* [1.2.1] Cài đặt an toàn */
+  .btn-safety { margin-bottom: 8px; }
+  #safetyForm { width: 520px; }
+  .srow { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .srow:last-of-type { border-bottom: 0; }
+  .srow label.sw { flex: 1; display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+  .srow input[type=number] { width: 58px; padding: 5px 6px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; text-align: center; }
+  .srow .unit { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .ssub { display: flex; align-items: center; gap: 6px; padding: 0 0 9px 28px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+  .ssub input[type=number] { width: 58px; padding: 4px 6px; border: 1px solid #d1d5db; border-radius: 6px; font: inherit; text-align: center; }
+  .shint { color: var(--muted); font-size: 12.5px; padding: 0 0 9px 28px; }
+  .srow.no-line { border-bottom: 0; padding-bottom: 4px; }
+
   /* [1B] nút Danh sách khách */
   .btn-list { margin: 0 12px 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; }
 
@@ -108,8 +121,10 @@
   .tb-collapsed .tb-row.r2, .tb-collapsed .tb-list, .tb-collapsed .tb-row .tb-act:not(#tbToggle) { display: none; }
   #tbDrop { position: absolute; inset: 0; background: rgba(37,99,235,.08); border: 2px dashed var(--accent); display: none; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); pointer-events: none; }
   #toolbar.dragover #tbDrop { display: flex; }
-  #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tb-h, 0px) + 12px); background: #111827; color: #fff; padding: 9px 16px; border-radius: 10px; font-weight: 600; font-size: 13.5px; box-shadow: 0 8px 24px rgba(0,0,0,.2); z-index: 20; }
+  /* [1.2.1] thông báo nhỏ nằm ở cột trái (trang web không che được) */
+  #toast { position: fixed; left: 12px; width: calc(var(--sidebar) - 24px); bottom: 118px; background: #111827; color: #fff; padding: 9px 12px; border-radius: 10px; font-weight: 600; font-size: 13px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0,0,0,.2); z-index: 20; }
   #toast.warn { background: #c2410c; }
+  #toast.ok { background: #15803d; }
   #toast[hidden] { display: none; }
   #tplContent { width: 100%; min-height: 160px; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; resize: vertical; }
   .btn.danger { color: #b91c1c; border-color: #fecaca; margin-right: auto; }
@@ -163,6 +178,7 @@
     </div>
     <ul id="accounts"></ul>
     <div class="bottom">
+      <button class="btn block btn-safety" id="btnSafety">🛡 An toàn</button>
       <button class="btn block" id="btnAdd">+ Thêm tài khoản</button>
     </div>
   </aside>
@@ -256,7 +272,8 @@
       <div class="field">
         <label for="tplContent">Nội dung</label>
         <textarea id="tplContent" maxlength="2000"></textarea>
-        <div class="hint">Bấm nút này ở thanh dưới để dán nội dung vào ô chat. App không tự gửi.</div>
+        <div class="hint">Bấm nút này ở thanh dưới để dán nội dung vào ô chat. App không tự gửi.<br>
+          Muốn có nhiều cách viết cho cùng 1 mẫu: viết các cách, ngăn nhau bằng một dòng chỉ có <b>---</b>. App sẽ dùng lần lượt.</div>
       </div>
       <div class="error" id="tplError"></div>
       <div class="actions">
@@ -274,6 +291,36 @@
         <input id="imgName" maxlength="40">
       </div>
       <div class="error" id="imgError"></div>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Huỷ</button>
+        <button type="submit" class="btn primary">Lưu</button>
+      </div>
+    </form>
+
+    <!-- [1.2.1] Cài đặt an toàn -->
+    <form class="dialog" id="safetyForm" hidden autocomplete="off" novalidate>
+      <h2>🛡 Cài đặt an toàn</h2>
+      <div class="srow no-line">
+        <label class="sw"><input type="checkbox" id="sFastOn"> Nhắc khi mở chat từ bình luận quá nhanh</label>
+        <input type="number" id="sFastCount" min="1" max="200"><span class="unit">lần /</span>
+        <input type="number" id="sFastMinutes" min="1" max="240"><span class="unit">phút</span>
+      </div>
+      <div class="ssub">Nghỉ gợi ý: <input type="number" id="sFastRest" min="1" max="240"> phút</div>
+      <div class="srow no-line">
+        <label class="sw"><input type="checkbox" id="sDayOn"> Nhắc khi mở chat nhiều trong ngày</label>
+        <input type="number" id="sDayCount" min="1" max="2000"><span class="unit">lần / ngày</span>
+      </div>
+      <div class="ssub">Nghỉ gợi ý: <input type="number" id="sDayRest" min="1" max="720"> phút</div>
+      <div class="srow no-line">
+        <label class="sw"><input type="checkbox" id="sVaryOn"> Tự đổi câu chữ khi dán 1 mẫu nhiều lần</label>
+      </div>
+      <div class="shint">4 lần đầu giữ nguyên; từ lần thứ 5 trong 30 phút app đổi phần chào và phần kết. Giá, size, [..] giữ nguyên.</div>
+      <div class="srow no-line">
+        <label class="sw"><input type="checkbox" id="sExtractOn"> Tự điền SĐT, địa chỉ từ tin nhắn</label>
+      </div>
+      <div class="shint">Tắt thì app không đọc nội dung tin nhắn nữa: phải tự nhập thông tin khách, và không còn lời nhắc chọn nhãn.</div>
+      <div class="shint" style="padding-left:0">Chỉ tính những lần bấm 💬 Nhắn tin ở tab Bình luận. Trả lời khách tự nhắn vào không bị đếm.</div>
+      <div class="error" id="safetyError"></div>
       <div class="actions">
         <button type="button" class="btn" data-close>Huỷ</button>
         <button type="submit" class="btn primary">Lưu</button>

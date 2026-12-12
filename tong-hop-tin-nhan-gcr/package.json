@@ -1,7 +1,7 @@
 {
   "name": "tong-hop-tin-nhan-gcr",
   "productName": "Tổng hợp tin nhắn GCR",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Gom tin nhắn và bình luận của nhiều nền tảng vào một cửa sổ",
   "main": "main.js",
   "author": "GCR",

@@ -52,7 +52,8 @@ const CLEAN_CSS =
   '.gcr-dm{display:inline-block;margin:0 6px;padding:2px 10px;border-radius:999px;background:#2563eb;' +
   'color:#fff!important;font:600 12px/18px "Segoe UI",Arial,sans-serif;cursor:pointer;vertical-align:middle;' +
   'white-space:nowrap;user-select:none}' +
-  '.gcr-dm:hover{background:#1d4ed8}';
+  '.gcr-dm:hover{background:#1d4ed8}' +
+  '.gcr-dm.gcr-rest{background:#9ca3af}.gcr-dm.gcr-rest:hover{background:#6b7280}';
 const CLEAN_WORLD = 1001; // thế giới riêng, trang web không thấy script này
 
 const SIDEBAR_WIDTH = 248;
@@ -402,7 +403,21 @@ function applyCleanup(tab, fresh) {
 
 function cleanupCfg(tab, cfg) {
   const pending = tab.pendingDm && Date.now() < tab.pendingDm.until ? tab.pendingDm : null;
-  return Object.assign({}, cfg, { baseUrl: tab.baseUrl, dmOpen: pending ? cfg.dmOpen || null : null });
+  const rest = restUntilMap.get(tab.accountId) || 0;
+  return Object.assign({}, cfg, {
+    baseUrl: tab.baseUrl,
+    dmOpen: pending ? cfg.dmOpen || null : null,
+    restUntil: rest > Date.now() ? rest : 0,
+  });
+}
+
+// [1.2.1] Giờ nghỉ của tài khoản → nút 💬 ở tab Bình luận hiện "Nghỉ còn m:ss"
+const restUntilMap = new Map();
+function setRestUntil(accountId, until) {
+  if (until > Date.now()) restUntilMap.set(accountId, until);
+  else restUntilMap.delete(accountId);
+  const t = tabs.get(keyOf(accountId, 'comments'));
+  if (t && !t.wc.isDestroyed()) applyCleanup(t, false);
 }
 
 // ---------------- Nút "Nhắn tin" ở tab Bình luận ----------------
@@ -581,7 +596,9 @@ function wireTab(tab) {
     const dmUser = hostMatches(hostOf(u), platformDomains(a)) ? dmUserFromUrl(u) : '';
     if (dmUser) {
       e.preventDefault();
-      startDm(tab, dmUser);
+      // [1.2.1] main.js đếm số lần mở chat, nhắc nghỉ nếu cần, rồi mới mở
+      if (ctx && ctx.onDmRequest) ctx.onDmRequest(tab.accountId, dmUser, () => startDm(tab, dmUser));
+      else startDm(tab, dmUser);
       return;
     }
     if (!isHttpUrl(u)) {
@@ -837,6 +854,8 @@ function checkConversation(tab) {
 // [1B+] Đọc tin nhắn đang hiện để tìm Tên/SĐT/Địa chỉ của khách (chỉ tab đang mở,
 // đợi 2,5 giây sau khi đổi hội thoại để khỏi lẫn tin của hội thoại trước)
 function scanMessages(tab) {
+  // [1.2.1] Tắt "Tự điền SĐT, địa chỉ" → không đọc nội dung tin nhắn
+  if (ctx && ctx.readMessages && !ctx.readMessages()) return;
   if (!tab.conv || tab.manual || overlay || mode !== 'messages' || activeId !== tab.accountId) return;
   const now = Date.now();
   if (now - tab.convChangedAt < 2500 || now - tab.lastScan < 2500) return;
@@ -1120,6 +1139,7 @@ function accountName(id) {
 
 module.exports = {
   SIDEBAR_WIDTH,
+  setRestUntil,
   setRightWidth,
   setBottomHeight,
   getActiveWebContents,
