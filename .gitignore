@@ -1,0 +1,36 @@
+# Repo là PUBLIC – không bao giờ đưa lên: dữ liệu app, khoá bí mật, giấy tờ cá nhân (docs/SPEC.md mục 16.2)
+node_modules/
+dist/
+out/
+.env
+.env.*
+*.log
+
+# Dữ liệu của app (thật ra nằm ở %APPDATA%\TongHopTinNhanGCR, chặn thêm cho chắc)
+data/
+userData/
+TongHopTinNhanGCR/
+*.jsonl
+customers.json
+accounts.json
+settings.json
+labels.json
+templates.json
+images.json
+*.bak
+
+# Giấy tờ, file văn phòng, ảnh chụp màn hình để lẫn trong thư mục
+*.docx
+*.doc
+*.xlsx
+*.xls
+*.pdf
+*.pptx
+Screenshot*.png
+Ảnh chụp*.png
+
+# Rác của hệ điều hành / trình soạn thảo
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/

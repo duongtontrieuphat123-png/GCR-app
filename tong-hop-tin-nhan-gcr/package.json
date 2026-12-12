@@ -1,0 +1,54 @@
+{
+  "name": "tong-hop-tin-nhan-gcr",
+  "productName": "Tổng hợp tin nhắn GCR",
+  "version": "1.2.0",
+  "description": "Gom tin nhắn và bình luận của nhiều nền tảng vào một cửa sổ",
+  "main": "main.js",
+  "author": "GCR",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "vn.gcr.tonghoptinnhan",
+    "productName": "Tổng hợp tin nhắn GCR",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "package.json",
+      "src/**/*",
+      "preload/**/*",
+      "ui/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Tong-hop-tin-nhan-GCR-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Tổng hợp tin nhắn GCR",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

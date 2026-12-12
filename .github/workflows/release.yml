@@ -1,0 +1,47 @@
+# Đóng gói file cài đặt .exe và tạo GitHub Release khi push tag dạng v* (ví dụ v1.2.0)
+# Xem docs/SPEC.md mục 16.4
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: tong-hop-tin-nhan-gcr
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: tong-hop-tin-nhan-gcr/package-lock.json
+
+      - name: Kiểm tra số phiên bản khớp với tag
+        shell: bash
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if [ "v$V" != "${GITHUB_REF_NAME}" ]; then
+            echo "package.json là $V nhưng tag là ${GITHUB_REF_NAME}"; exit 1
+          fi
+
+      - name: Cài thư viện
+        run: npm ci
+
+      - name: Đóng gói .exe
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Tạo GitHub Release và đính kèm .exe
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          files: tong-hop-tin-nhan-gcr/dist/*.exe
+          generate_release_notes: true

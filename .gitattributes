@@ -1,0 +1,5 @@
+* text=auto
+# File .bat phải giữ CRLF thì Windows mới chạy đúng
+*.bat text eol=crlf
+*.ico binary
+*.png binary

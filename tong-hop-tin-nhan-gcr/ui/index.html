@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Tổng hợp tin nhắn GCR</title>
+<style>
+  :root {
+    --sidebar: 248px;
+    --bg: #f6f7f9;
+    --line: #e5e7eb;
+    --text: #111827;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --red: #ef4444;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; color: var(--text); background: #fff; user-select: none; }
+  #sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: var(--sidebar); background: var(--bg); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  .brand { padding: 14px 14px 8px; font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .brand img { width: 22px; height: 22px; border-radius: 5px; }
+
+  .mode-switch { margin: 4px 12px 10px; display: flex; background: #e9ebef; border-radius: 9px; padding: 3px; }
+  .mode-switch button { flex: 1; border: 0; background: transparent; padding: 7px 4px; border-radius: 7px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .mode-switch button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .cnt { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; line-height: 18px; text-align: center; font-weight: 700; }
+  .cnt:empty { display: none; }
+
+  #accounts { list-style: none; margin: 0; padding: 0 8px; overflow-y: auto; flex: 1; }
+  .acc { display: flex; align-items: center; gap: 10px; padding: 8px 8px; border-radius: 8px; cursor: pointer; position: relative; margin-bottom: 2px; border: 2px solid transparent; }
+  .acc:hover { background: #eceef2; }
+  .acc.active { background: #dbe7ff; }
+  .acc.disabled { opacity: .45; cursor: default; }
+  .acc.disabled:hover { background: transparent; }
+  .acc.drop-before { border-top-color: var(--accent); }
+  .acc.drop-after { border-bottom-color: var(--accent); }
+  .acc.dragging { opacity: .4; }
+  .ico { width: 28px; height: 28px; border-radius: 7px; flex: none; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 13px; overflow: hidden; background: #9ca3af; position: relative; }
+  .ico img { width: 22px; height: 22px; }
+  .ico.has-img { background: #fff; border: 1px solid var(--line); }
+  .meta { flex: 1; min-width: 0; }
+  .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  .sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dot { position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--red); border: 2px solid var(--bg); display: none; }
+  .dot.on { display: block; }
+
+  .bottom { padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+  .btn { border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; color: var(--text); }
+  .btn:hover { background: #f3f4f6; }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.primary:hover { background: #1d4ed8; }
+  .btn.block { width: 100%; font-weight: 600; }
+
+  #content { position: fixed; left: var(--sidebar); right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); text-align: center; padding: 24px; }
+
+  #modal { position: fixed; inset: 0; background: rgba(17,24,39,.35); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  #modal[hidden] { display: none; }
+  .dialog { background: #fff; border-radius: 12px; width: 460px; max-width: calc(100vw - 32px); padding: 20px; box-shadow: 0 20px 50px rgba(0,0,0,.2); user-select: text; }
+  .dialog h2 { margin: 0 0 14px; font-size: 17px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-weight: 600; margin-bottom: 5px; }
+  .field .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .field input { width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
+  .field input:focus { outline: 2px solid #bfdbfe; border-color: var(--accent); }
+  .platforms { display: flex; flex-wrap: wrap; gap: 6px; }
+  .platforms button { border: 1px solid #d1d5db; background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  .platforms button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .error { color: #b91c1c; min-height: 18px; margin-bottom: 8px; font-size: 13px; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* [1B] nút Danh sách khách */
+  .btn-list { margin: 0 12px 10px; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; }
+
+  /* [1B] khung khách hàng bên phải */
+  #cust { position: fixed; top: 0; right: 0; bottom: 0; width: var(--panel, 300px); background: var(--bg); border-left: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
+  #cust[hidden] { display: none; }
+  #content { right: var(--panel-space, 0px); bottom: var(--tb-h, 0px); }
+
+  /* [Bản 2] thanh tin nhắn mẫu / ảnh mẫu dưới trang web */
+  #toolbar { position: fixed; left: var(--sidebar); right: var(--panel-space, 0px); bottom: 0; height: var(--tb-h, 0px); background: #fff; border-top: 1px solid var(--line); display: flex; flex-direction: column; padding: 6px 10px; gap: 6px; overflow: hidden; }
+  #toolbar[hidden] { display: none; }
+  .tb-row { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+  .tb-label { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; width: 92px; flex: none; }
+  .tb-list { display: flex; gap: 6px; overflow-x: auto; flex: 1; align-items: center; padding: 2px 0; scrollbar-width: thin; }
+  .tb-btn { flex: none; border: 1px solid #c7d2fe; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 5px 12px; font: 600 13px "Segoe UI", sans-serif; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+  .tb-btn:hover { background: #e0e7ff; }
+  .tb-act { flex: none; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 10px; font: 600 12.5px "Segoe UI", sans-serif; cursor: pointer; white-space: nowrap; color: var(--text); }
+  .tb-act:hover { background: #f3f4f6; }
+  .tb-act.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .tb-act.pick { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+  .thumb { flex: none; width: 52px; height: 52px; border-radius: 8px; border: 1px solid var(--line); background: #f3f4f6 center / cover no-repeat; cursor: pointer; position: relative; }
+  .thumb:hover { outline: 2px solid #93c5fd; }
+  .thumb .nm { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 10px; padding: 1px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 0 0 7px 7px; }
+  .editing .tb-btn, .editing .thumb { cursor: grab; border-style: dashed; }
+  .ico-btn { border: 0; background: rgba(255,255,255,.9); color: #374151; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; line-height: 20px; padding: 0; cursor: pointer; }
+  .ico-btn.del { color: #b91c1c; }
+  .tb-btn .ico-btn { background: #fff; }
+  .thumb .ico-btn { position: absolute; top: -6px; }
+  .thumb .ico-btn.del { right: -6px; }
+  .thumb .ico-btn.ren { left: -6px; }
+  .tb-btn.drop-before, .thumb.drop-before { box-shadow: -3px 0 0 var(--accent); }
+  .tb-btn.drop-after, .thumb.drop-after { box-shadow: 3px 0 0 var(--accent); }
+  .tb-empty { color: var(--muted); font-size: 12.5px; }
+  #toolbar.tb-collapsed { padding: 2px 10px; justify-content: center; }
+  .tb-collapsed .tb-row { min-height: 28px; }
+  .tb-collapsed .tb-row.r2, .tb-collapsed .tb-list, .tb-collapsed .tb-row .tb-act:not(#tbToggle) { display: none; }
+  #tbDrop { position: absolute; inset: 0; background: rgba(37,99,235,.08); border: 2px dashed var(--accent); display: none; align-items: center; justify-content: center; font-weight: 700; color: var(--accent); pointer-events: none; }
+  #toolbar.dragover #tbDrop { display: flex; }
+  #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tb-h, 0px) + 12px); background: #111827; color: #fff; padding: 9px 16px; border-radius: 10px; font-weight: 600; font-size: 13.5px; box-shadow: 0 8px 24px rgba(0,0,0,.2); z-index: 20; }
+  #toast.warn { background: #c2410c; }
+  #toast[hidden] { display: none; }
+  #tplContent { width: 100%; min-height: 160px; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; resize: vertical; }
+  .btn.danger { color: #b91c1c; border-color: #fecaca; margin-right: auto; }
+  .cust-head { display: flex; align-items: center; gap: 8px; padding: 14px 14px 10px; font-weight: 700; font-size: 15px; }
+  .cust-head .toggle { margin-left: auto; border: 1px solid var(--line); background: #fff; border-radius: 7px; width: 28px; height: 28px; cursor: pointer; font-size: 14px; color: var(--muted); }
+  .cust-body { padding: 0 14px 14px; overflow-y: auto; flex: 1; user-select: text; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; align-items: baseline; margin-bottom: 6px; }
+  .row .k { color: var(--muted); font-size: 12.5px; width: 64px; flex: none; }
+  .row .v { font-weight: 600; word-break: break-word; flex: 1; }
+  .link { border: 0; background: none; color: var(--accent); cursor: pointer; font: inherit; font-size: 13px; padding: 0; font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fff; }
+  .muted { color: var(--muted); font-size: 12.5px; }
+  .countdown { margin-top: 8px; padding: 8px 10px; background: #ecfdf5; color: #065f46; border-radius: 8px; font-size: 13px; font-weight: 600; }
+  .sec-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 6px 0 8px; }
+  .labels { display: flex; flex-direction: column; gap: 6px; }
+  .lbtn { display: flex; align-items: center; gap: 8px; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 10px; font: inherit; cursor: pointer; }
+  .lbtn:hover { background: #f3f4f6; }
+  .lbtn .sw { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+  .lbtn.on { border-width: 2px; padding: 7px 9px; font-weight: 700; }
+  .lbtn.on::after { content: "✓"; margin-left: auto; }
+  .unknown { width: 100%; border: 2px dashed #cbd5e1; background: #fff; border-radius: 10px; padding: 16px 12px; color: var(--muted); font: inherit; cursor: pointer; text-align: center; }
+  .unknown:hover { border-color: var(--accent); color: var(--accent); }
+  .collapsed .cust-body, .collapsed .cust-head .title { display: none; }
+  .collapsed .cust-head { flex-direction: column; padding: 10px 4px; }
+  .collapsed .cust-head .toggle { margin: 0; }
+  .row .v.empty { color: #9ca3af; font-weight: 400; }
+  .dot-auto { margin-left: 4px; font-size: 11px; }
+  .autobox { margin: 8px 0 6px; padding: 8px 10px; background: #fef9c3; border-radius: 8px; font-size: 12.5px; color: #713f12; }
+  .autobtns { display: flex; gap: 6px; margin-top: 6px; }
+  .btn.small { padding: 4px 10px; font-size: 12.5px; }
+  .suggest { margin: 6px 0; padding: 7px 10px; background: #eff6ff; border-radius: 8px; font-size: 12.5px; }
+  .suggest .link { margin-left: 6px; }
+  .prompt { background: #fff7ed; border: 2px solid #fb923c; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+  .prompt-title { font-weight: 700; color: #9a3412; margin-bottom: 4px; }
+  .prompt-warn { background: #fee2e2; color: #991b1b; border-radius: 6px; padding: 6px 8px; font-size: 12.5px; font-weight: 600; margin: 6px 0; }
+  .prompt-note { color: #9a3412; font-size: 12.5px; margin: 4px 0; }
+  .labels.attention .lbtn { border-color: #fb923c; animation: gcrPulse 1.4s ease-in-out infinite; }
+  @keyframes gcrPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(251,146,60,.0); } 50% { box-shadow: 0 0 0 3px rgba(251,146,60,.35); } }
+  .vtext { display: none; writing-mode: vertical-rl; color: var(--muted); font-size: 12.5px; font-weight: 600; margin: 10px auto; }
+  .collapsed .vtext { display: block; }
+</style>
+</head>
+<body>
+  <aside id="sidebar">
+    <div class="brand"><img src="icon.png" alt="">Tổng hợp tin nhắn GCR</div>
+    <button class="btn btn-list" id="btnCustomers">👥 Danh sách khách</button>
+    <div class="mode-switch">
+      <button data-mode="messages">Tin nhắn <span class="cnt" id="cntMessages"></span></button>
+      <button data-mode="comments">Bình luận <span class="cnt" id="cntComments"></span></button>
+    </div>
+    <ul id="accounts"></ul>
+    <div class="bottom">
+      <button class="btn block" id="btnAdd">+ Thêm tài khoản</button>
+    </div>
+  </aside>
+
+  <main id="content"><div id="placeholder">Đang mở…</div></main>
+
+  <!-- [Bản 2] Thanh tin nhắn mẫu / ảnh mẫu (chỉ DÁN vào ô chat, không tự gửi) -->
+  <section id="toolbar" hidden>
+    <div class="tb-row r1">
+      <span class="tb-label">💬 Tin nhắn mẫu</span>
+      <div class="tb-list" id="tbTexts"></div>
+      <button class="tb-act" id="tbAddText" hidden>+ Thêm mẫu</button>
+      <button class="tb-act" id="tbEditTexts">✎ Chỉnh sửa</button>
+      <button class="tb-act" id="tbToggle" title="Thu gọn / mở rộng">▾</button>
+    </div>
+    <div class="tb-row r2" id="tbImgRow">
+      <span class="tb-label">🖼 Ảnh</span>
+      <button class="tb-act pick" id="tbPick" title="Chọn ảnh từ máy (chọn được nhiều ảnh) – hoặc kéo thả ảnh vào thanh này">📁 Chọn ảnh từ máy</button>
+      <div class="tb-list" id="tbImages"></div>
+      <button class="tb-act" id="tbAddImg">+ Thêm ảnh mẫu</button>
+      <button class="tb-act" id="tbEditImgs">✎ Chỉnh sửa</button>
+    </div>
+    <div id="tbDrop">Thả ảnh vào đây để dán vào ô chat</div>
+  </section>
+  <div id="toast" hidden></div>
+
+  <!-- [1B] Khung khách hàng -->
+  <aside id="cust" hidden>
+    <div class="cust-head"><span class="title">Khách hàng</span><button class="toggle" id="custToggle" title="Thu gọn / mở rộng">»</button></div>
+    <div class="vtext">Khách hàng</div>
+    <div class="cust-body" id="custBody"></div>
+  </aside>
+
+  <div id="modal" hidden>
+    <!-- Thêm tài khoản -->
+    <form class="dialog" id="addForm" hidden autocomplete="off">
+      <h2>Thêm tài khoản</h2>
+      <div class="field">
+        <label>Nền tảng</label>
+        <div class="platforms" id="platformButtons"></div>
+      </div>
+      <div class="field">
+        <label for="addName">Tên</label>
+        <input id="addName" maxlength="60" placeholder="Ví dụ: Zalo – Tiệm">
+      </div>
+      <div class="field">
+        <label for="addMsgUrl">URL tin nhắn</label>
+        <input id="addMsgUrl" placeholder="https://...">
+      </div>
+      <div class="field">
+        <label for="addCmtUrl">URL bình luận <span style="font-weight:400;color:#6b7280">(không bắt buộc)</span></label>
+        <input id="addCmtUrl" placeholder="https://...">
+        <div class="hint">Để trống nếu nền tảng không có bình luận.</div>
+      </div>
+      <div class="error" id="addError"></div>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Huỷ</button>
+        <button type="submit" class="btn primary">Thêm</button>
+      </div>
+    </form>
+
+    <!-- [1B] Sửa tên / SĐT khách -->
+    <form class="dialog" id="custForm" hidden autocomplete="off">
+      <h2 id="custFormTitle">Sửa thông tin khách</h2>
+      <div class="field">
+        <label for="custName">Tên khách</label>
+        <input id="custName" maxlength="80">
+      </div>
+      <div class="field">
+        <label for="custPhone">Số điện thoại <span style="font-weight:400;color:#6b7280">(không bắt buộc)</span></label>
+        <input id="custPhone" maxlength="20" inputmode="tel">
+      </div>
+      <div class="field">
+        <label for="custAddress">Địa chỉ <span style="font-weight:400;color:#6b7280">(không bắt buộc)</span></label>
+        <input id="custAddress" maxlength="200">
+      </div>
+      <div class="error" id="custError"></div>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Huỷ</button>
+        <button type="submit" class="btn primary">Lưu</button>
+      </div>
+    </form>
+
+    <!-- [Bản 2] Sửa tin nhắn mẫu -->
+    <form class="dialog" id="tplForm" hidden autocomplete="off">
+      <h2 id="tplTitle">Sửa tin nhắn mẫu</h2>
+      <div class="field">
+        <label for="tplName">Tên nút</label>
+        <input id="tplName" maxlength="30" placeholder="Ví dụ: Phí ship">
+      </div>
+      <div class="field">
+        <label for="tplContent">Nội dung</label>
+        <textarea id="tplContent" maxlength="2000"></textarea>
+        <div class="hint">Bấm nút này ở thanh dưới để dán nội dung vào ô chat. App không tự gửi.</div>
+      </div>
+      <div class="error" id="tplError"></div>
+      <div class="actions">
+        <button type="button" class="btn danger" id="tplDelete">Xoá mẫu này</button>
+        <button type="button" class="btn" data-close>Huỷ</button>
+        <button type="submit" class="btn primary">Lưu</button>
+      </div>
+    </form>
+
+    <!-- [Bản 2] Đổi tên ảnh mẫu -->
+    <form class="dialog" id="imgForm" hidden autocomplete="off">
+      <h2>Đổi tên ảnh mẫu</h2>
+      <div class="field">
+        <label for="imgName">Tên ảnh</label>
+        <input id="imgName" maxlength="40">
+      </div>
+      <div class="error" id="imgError"></div>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Huỷ</button>
+        <button type="submit" class="btn primary">Lưu</button>
+      </div>
+    </form>
+
+    <!-- Đổi tên -->
+    <form class="dialog" id="renameForm" hidden autocomplete="off">
+      <h2>Đổi tên tài khoản</h2>
+      <div class="field">
+        <label for="renameInput">Tên mới</label>
+        <input id="renameInput" maxlength="60">
+      </div>
+      <div class="error" id="renameError"></div>
+      <div class="actions">
+        <button type="button" class="btn" data-close>Huỷ</button>
+        <button type="submit" class="btn primary">Lưu</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
